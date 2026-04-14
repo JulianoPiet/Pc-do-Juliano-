@@ -1,4 +1,4 @@
-name: Windows Cloud PC - Anydesk (Optimized)
+name: Windows Cloud PC - Anydesk (Persistent)
 
 on:
   workflow_dispatch:
@@ -7,45 +7,49 @@ jobs:
   build:
     name: Start Building...
     runs-on: windows-latest
-    timeout-minutes: 10080  # Máximo de 7 dias para evitar tempo de execução excessivo
+    timeout-minutes: 360 # O limite real do GitHub gratuito são 6 horas (360 min)
 
     steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      # --- AQUI ESTÁ O SEGREDO: O CACHE DE DADOS ---
+      - name: Restore Data & AnyDesk Settings
+        id: cache-data
+        uses: actions/cache@v4
+        with:
+          path: |
+            C:\Users\runneradmin\AppData\Roaming\AnyDesk
+            C:\SavedData
+          key: windows-data-v1-${{ github.run_id }}
+          restore-keys: |
+            windows-data-v1-
+
+      - name: Create Folders
+        run: |
+          if (!(Test-Path "C:\SavedData")) { New-Item -ItemType Directory -Path "C:\SavedData" }
+
       - name: Downloading & Installing Essentials
         run: |
-          # Baixa o arquivo .bat para instalar componentes essenciais
           Invoke-WebRequest -Uri "https://www.dropbox.com/scl/fi/7eiczvgil84czu55dxep3/Downloads.bat?rlkey=wzdc1wxjsph2b7r0atplmdz3p&dl=1" -OutFile "Downloads.bat"
-          # Executa o script .bat para instalar os componentes
           cmd /c Downloads.bat
 
       - name: Log In To AnyDesk
         run: |
-          # Verifica se o arquivo start.bat existe antes de executar
           if (Test-Path "start.bat") {
             cmd /c start.bat
           } else {
-            Write-Host "Arquivo start.bat não encontrado. Verifique a configuração."
+            Write-Host "Arquivo start.bat não encontrado."
           }
 
-      - name: Monitor and Restart AnyDesk if Needed
+      - name: Working & Keep Alive
         run: |
-          # Monitora a conexão do AnyDesk e reinicia se necessário
-          while ($true) {
-            $process = Get-Process -Name "AnyDesk" -ErrorAction SilentlyContinue
-            if (-not $process) {
-              Write-Host "AnyDesk não está rodando, reiniciando..."
-              cmd /c start.bat
-            }
-            Start-Sleep -Seconds 300  # Verifica a cada 5 minutos
+          Write-Host "--- PC LIGADO ---"
+          Write-Host "Salve tudo o que for importante na pasta C:\SavedData"
+          # O loop abaixo mantém a máquina viva e monitora o tempo
+          $timeout = New-TimeSpan -Minutes 350
+          $sw = [diagnostics.stopwatch]::StartNew()
+          while ($sw.Elapsed -lt $timeout) {
+            Start-Sleep -Seconds 60
+            Write-Host "Tempo decorrido: $($sw.Elapsed.ToString('hh\:mm\:ss'))"
           }
-
-      - name: Time Counter (Long Running Task)
-        run: |
-          # Configura para manter a máquina em execução
-          Start-Sleep -Seconds 604800  # 7 dias de execução contínua
-
-      - name: Clean Up Temporary Files
-        if: success()  # Executa esta etapa apenas se todas as etapas anteriores forem bem-sucedidas
-        run: |
-          # Remove arquivos temporários ou logs gerados
-          Remove-Item Downloads.bat -Force
-          Write-Host "Limpeza completa."
