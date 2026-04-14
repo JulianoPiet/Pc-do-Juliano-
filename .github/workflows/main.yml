@@ -7,13 +7,12 @@ jobs:
   build:
     name: Start Building...
     runs-on: windows-latest
-    timeout-minutes: 360 # O limite real do GitHub gratuito são 6 horas (360 min)
+    timeout-minutes: 360
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      # --- AQUI ESTÁ O SEGREDO: O CACHE DE DADOS ---
       - name: Restore Data & AnyDesk Settings
         id: cache-data
         uses: actions/cache@v4
@@ -34,19 +33,25 @@ jobs:
           Invoke-WebRequest -Uri "https://www.dropbox.com/scl/fi/7eiczvgil84czu55dxep3/Downloads.bat?rlkey=wzdc1wxjsph2b7r0atplmdz3p&dl=1" -OutFile "Downloads.bat"
           cmd /c Downloads.bat
 
+      - name: Set AnyDesk Password
+        run: |
+          # Define a senha personalizada para acesso remoto
+          echo ".1345eio" | .\AnyDesk.exe --set-password
+          Write-Host "Senha do AnyDesk configurada com sucesso!"
+
       - name: Log In To AnyDesk
         run: |
           if (Test-Path "start.bat") {
             cmd /c start.bat
           } else {
-            Write-Host "Arquivo start.bat não encontrado."
+            # Se o start.bat falhar, tenta iniciar o AnyDesk direto
+            Start-Process "./AnyDesk.exe"
           }
 
       - name: Working & Keep Alive
         run: |
           Write-Host "--- PC LIGADO ---"
-          Write-Host "Salve tudo o que for importante na pasta C:\SavedData"
-          # O loop abaixo mantém a máquina viva e monitora o tempo
+          Write-Host "Sua senha definida e: .1345eio"
           $timeout = New-TimeSpan -Minutes 350
           $sw = [diagnostics.stopwatch]::StartNew()
           while ($sw.Elapsed -lt $timeout) {
